@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: ["22.13.0", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: node --version
+      - run: npm test
+
+  mutation-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Every deliberate bug must be caught by the tests
+        run: npm run mutate
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t ledger-service:ci .
+      - name: Start it, post a transaction, restart it, and check the data survived
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker volume create ledger-ci-data
+          run() { docker run -d --name ledger -p 8080:8080 -v ledger-ci-data:/data -e LEDGER_API_TOKEN=ci-token-ci-token-ci ledger-service:ci; }
+          wait_ready() { for _ in $(seq 1 30); do curl -fs localhost:8080/readyz >/dev/null && return 0; sleep 1; done; docker logs ledger; return 1; }
+          auth=(-H "Authorization: Bearer ci-token-ci-token-ci" -H "Content-Type: application/json")
+          run; wait_ready
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/v1/accounts)" = 401
+          curl -fs "${auth[@]}" -d '{"id":"a","name":"A","currency":"USD","allow_negative":true}' localhost:8080/v1/accounts >/dev/null
+          curl -fs "${auth[@]}" -d '{"id":"b","name":"B","currency":"USD"}' localhost:8080/v1/accounts >/dev/null
+          curl -fs "${auth[@]}" -H "Idempotency-Key: ci-1" -d '{"entries":[{"account":"a","amount":-250},{"account":"b","amount":250}]}' localhost:8080/v1/transactions >/dev/null
+          docker stop ledger
+          docker logs ledger | grep -q '"msg":"stopped"'   # SIGTERM closed the server and the database cleanly
+          docker rm ledger
+          run; wait_ready
+          test "$(curl -fs "${auth[@]}" localhost:8080/v1/accounts/b | python3 -c 'import sys,json; print(json.load(sys.stdin)["balance"])')" = 250
+          curl -fs "${auth[@]}" localhost:8080/v1/integrity | grep -q '"ok":true'
+          test "$(docker inspect --format '{{.State.Health.Status}}' ledger)" != unhealthy

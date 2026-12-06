@@ -1,0 +1,16 @@
+{
+  "name": "ledger-service",
+  "version": "0.1.0",
+  "description": "A double-entry ledger HTTP service: idempotent postings, atomic overdraft checks, immutable entries, reversals and an integrity check. Zero dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "mutate": "node scripts/mutate.js",
+    "load": "node --disable-warning=ExperimentalWarning scripts/load.js"
+  }
+}

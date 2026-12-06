@@ -1,0 +1,151 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ledger-service",
+    "version": "0.1.0",
+    "description": "A double-entry ledger. Amounts are integers in minor units (cents). Positive entries credit an account, negative entries debit it, and every transaction sums to zero."
+  },
+  "security": [{ "bearer": [] }],
+  "paths": {
+    "/healthz": { "get": { "summary": "Liveness", "security": [], "responses": { "200": { "description": "The process is up" } } } },
+    "/readyz": { "get": { "summary": "Readiness (the database answers)", "security": [], "responses": { "200": { "description": "Ready" }, "503": { "description": "Not ready" } } } },
+    "/metrics": { "get": { "summary": "Prometheus metrics", "responses": { "200": { "description": "Text exposition format" }, "401": { "$ref": "#/components/responses/Error" } } } },
+    "/v1/accounts": {
+      "post": {
+        "summary": "Create an account (safe to retry with the same id and attributes)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewAccount" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } } },
+          "200": { "description": "Already exists with the same attributes", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "get": {
+        "summary": "List accounts, ordered by id",
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "name": "after", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "A page of accounts" }, "400": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/v1/accounts/{id}": {
+      "get": {
+        "summary": "Fetch an account and its balance",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "description": "The account", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } } }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/v1/accounts/{id}/entries": {
+      "get": {
+        "summary": "An account's entries with a running balance after each",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }, { "$ref": "#/components/parameters/Limit" }, { "name": "after", "in": "query", "schema": { "type": "integer", "minimum": 0 } }],
+        "responses": { "200": { "description": "A page of entries" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/v1/transactions": {
+      "post": {
+        "summary": "Post a balanced transaction",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewTransaction" } } } },
+        "responses": {
+          "201": { "description": "Posted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } },
+          "200": { "description": "Replay of an earlier request with the same Idempotency-Key (header Idempotent-Replayed: true)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "422": { "description": "Refused: unbalanced, insufficient_funds, unknown_account, currency_mismatch, balance_overflow or idempotency_key_reused", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
+      "get": {
+        "summary": "List transactions in posting order",
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "name": "after", "in": "query", "schema": { "type": "integer", "minimum": 0 } }],
+        "responses": { "200": { "description": "A page of transactions" }, "400": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/v1/transactions/{id}": {
+      "get": {
+        "summary": "Fetch a transaction",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "description": "The transaction", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/v1/transactions/{id}/reverse": {
+      "post": {
+        "summary": "Post the exact opposite of a transaction (once)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "properties": { "memo": { "type": "string", "minLength": 1, "maxLength": 280 } } } } } },
+        "responses": {
+          "201": { "description": "Reversal posted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } },
+          "200": { "description": "Replay of an earlier reversal" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "description": "already_reversed or cannot_reverse_a_reversal", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/integrity": {
+      "get": {
+        "summary": "Recompute every balance from the entries and compare",
+        "responses": { "200": { "description": "All balances match and every currency sums to zero" }, "500": { "description": "integrity_violation, with a report of what disagrees" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer", "description": "Only enforced when LEDGER_API_TOKEN is set" } },
+    "parameters": {
+      "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+      "Limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+      "IdempotencyKey": { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 255 } }
+    },
+    "responses": {
+      "Error": { "description": "An error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "NewAccount": {
+        "type": "object", "additionalProperties": false, "required": ["name", "currency"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "allow_negative": { "type": "boolean", "default": false }
+        }
+      },
+      "Account": {
+        "type": "object", "required": ["id", "name", "currency", "allow_negative", "balance", "created_at"],
+        "properties": {
+          "id": { "type": "string" }, "name": { "type": "string" }, "currency": { "type": "string" },
+          "allow_negative": { "type": "boolean" }, "balance": { "type": "integer" }, "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "NewTransaction": {
+        "type": "object", "additionalProperties": false, "required": ["entries"],
+        "properties": {
+          "memo": { "type": "string", "minLength": 1, "maxLength": 280 },
+          "entries": {
+            "type": "array", "minItems": 2, "maxItems": 100,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["account", "amount"],
+              "properties": { "account": { "type": "string" }, "amount": { "type": "integer", "description": "Minor units, non-zero. Positive credits the account, negative debits it." } }
+            }
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object", "required": ["id", "seq", "created_at", "memo", "reverses", "reversed_by", "entries"],
+        "properties": {
+          "id": { "type": "string" }, "seq": { "type": "integer" }, "created_at": { "type": "string", "format": "date-time" },
+          "memo": { "type": "string", "nullable": true }, "reverses": { "type": "string", "nullable": true }, "reversed_by": { "type": "string", "nullable": true },
+          "entries": { "type": "array", "items": { "type": "object", "required": ["account", "amount"], "properties": { "account": { "type": "string" }, "amount": { "type": "integer" } } } }
+        }
+      },
+      "Error": {
+        "type": "object", "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object", "required": ["code", "message"],
+            "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "details": {}, "request_id": { "type": "string" } }
+          }
+        }
+      }
+    }
+  }
+}
