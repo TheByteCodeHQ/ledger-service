@@ -41,7 +41,7 @@
 
 ## 🧭 What this is
 
-A **ledger** is the record a bank, a wallet or a marketplace keeps of who owns how much. It is **double-entry**: money is never created or destroyed, it only moves. Every transaction is a set of entries that **sum to zero**: a debit of 1,200.00 from Alice is paired with a credit of 1,200.00 to the landlord.
+A **ledger** is the record a bank, a wallet or a marketplace keeps of who owns how much. It is **double-entry**: money is never created or destroyed, it only moves. Every transaction is a set of entries that **sum to zero**: a debit of 1,200.00 from Sujoy is paired with a credit of 1,200.00 to the landlord.
 
 `ledger-service` is that record as a small HTTP service: accounts, balanced transactions, reversals, a running history per account and a way to prove the books are consistent.
 
@@ -61,16 +61,16 @@ The interesting part is not moving numbers between rows. It is that real systems
 
 ## 🎬 See it work
 
-Real responses from the running service (`created_at` and `request_id` fields trimmed for space). Alice has been topped up with 2,000.00 (`200000` minor units).
+Real responses from the running service (`created_at` and `request_id` fields trimmed for space). Sujoy has been topped up with 2,000.00 (`200000` minor units).
 
 ```bash
 # 1. Pay the rent: 201 Created
 curl -X POST localhost:8080/v1/transactions -H 'Idempotency-Key: rent-2026-12' -H 'content-type: application/json' \
-  -d '{"entries":[{"account":"alice","amount":-120000},{"account":"landlord","amount":120000}],"memo":"December rent"}'
+  -d '{"entries":[{"account":"sujoy","amount":-120000},{"account":"landlord","amount":120000}],"memo":"December rent"}'
 ```
 ```json
 {"id":"919dfb23-38b3-489c-bedf-12c140317e0b","seq":2,"memo":"December rent","reverses":null,"reversed_by":null,
- "entries":[{"account":"alice","amount":-120000},{"account":"landlord","amount":120000}]}
+ "entries":[{"account":"sujoy","amount":-120000},{"account":"landlord","amount":120000}]}
 ```
 
 **2. The client never saw the answer and sends the identical request again.** It gets `200` with `Idempotent-Replayed: true` and the **same transaction id**. Nothing is posted a second time.
@@ -81,11 +81,11 @@ curl -X POST localhost:8080/v1/transactions -H 'Idempotency-Key: rent-2026-12' -
 HTTP 422  {"error":{"code":"idempotency_key_reused","message":"this Idempotency-Key was already used with a different request"}}
 ```
 
-**4. Try to spend more than Alice has left (800.00 remains).** Nothing is written:
+**4. Try to spend more than Sujoy has left (800.00 remains).** Nothing is written:
 
 ```text
-HTTP 422  {"error":{"code":"insufficient_funds","message":"account 'alice' has 80000, cannot apply -90000",
-           "details":{"account":"alice","balance":80000,"amount":-90000}}}
+HTTP 422  {"error":{"code":"insufficient_funds","message":"account 'sujoy' has 80000, cannot apply -90000",
+           "details":{"account":"sujoy","balance":80000,"amount":-90000}}}
 ```
 
 **5. Entries that do not add up to zero:**

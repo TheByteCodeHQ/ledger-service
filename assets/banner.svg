@@ -66,7 +66,7 @@
     <text class="t rise r1" x="796" y="84" font-size="13" font-weight="600" fill="#8fa3bf" letter-spacing="3">TRANSACTION</text>
     <text class="m rise r1" x="1104" y="84" font-size="13" fill="#8fa3bf" text-anchor="end">Idempotency-Key: rent-12</text>
     <g class="rise r2">
-      <text class="m" x="796" y="132" font-size="22" fill="#ffffff">alice</text>
+      <text class="m" x="796" y="132" font-size="22" fill="#ffffff">sujoy</text>
       <text class="m" x="1104" y="132" font-size="24" font-weight="700" fill="#ff8fa3" text-anchor="end">-120,000</text>
     </g>
     <g class="rise r3">
