@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" role="img" aria-label="How a posting is processed: validate, check balance, take the write lock, look up the idempotency key, check accounts and balances, then write and commit. Any refusal rolls back and writes nothing.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b132b"/>
+      <stop offset="1" stop-color="#1c2541"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5bc0be"/>
+      <stop offset="1" stop-color="#6fffe9"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6fffe9"/>
+    </marker>
+    <marker id="arrowUp" viewBox="0 0 10 10" refX="5" refY="8" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 10 L5 0 L10 10 z" fill="#8fa3bf"/>
+    </marker>
+    <style>
+      .t { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+      .m { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+      .flow { stroke-dasharray: 6 8; animation: dash 1.4s linear infinite; }
+      @keyframes dash { to { stroke-dashoffset: -28; } }
+    </style>
+  </defs>
+  <rect width="1200" height="430" rx="18" fill="url(#bg)"/>
+  <text class="t" x="40" y="46" font-size="15" font-weight="700" fill="#6fffe9" letter-spacing="3.5">HOW A POSTING IS PROCESSED</text>
+  <text class="t" x="1160" y="46" font-size="15" fill="#8fa3bf" text-anchor="end">POST /v1/transactions</text>
+
+  <!-- replay shortcut above step 4 -->
+  <rect x="560" y="72" width="170" height="30" rx="15" fill="#5bc0be" fill-opacity="0.18" stroke="#6fffe9" stroke-width="1.2"/>
+  <text class="t" x="645" y="93" font-size="15" font-weight="600" fill="#6fffe9" text-anchor="middle">200 replayed</text>
+  <line x1="645" y1="136" x2="645" y2="106" stroke="#8fa3bf" stroke-width="2" marker-end="url(#arrowUp)"/>
+
+  <!-- connectors -->
+  <g stroke="#6fffe9" stroke-width="2.4" fill="none" class="flow">
+    <line x1="210" y1="190" x2="226" y2="190" marker-end="url(#arrow)"/>
+    <line x1="408" y1="190" x2="424" y2="190" marker-end="url(#arrow)"/>
+    <line x1="606" y1="190" x2="622" y2="190" marker-end="url(#arrow)"/>
+    <line x1="804" y1="190" x2="820" y2="190" marker-end="url(#arrow)"/>
+    <line x1="1002" y1="190" x2="1018" y2="190" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- step boxes: x = 40, 238, 436, 634, 832, 1030 (w 170 -> each 198 apart) -->
+  <g>
+    <rect x="40" y="136" width="170" height="150" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#3a506b" stroke-width="1.5"/>
+    <circle cx="62" cy="136" r="15" fill="#5bc0be"/><text class="t" x="62" y="142" font-size="16" font-weight="700" fill="#0b132b" text-anchor="middle">1</text>
+    <text class="t" x="125" y="172" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Validate</text>
+    <text class="t" x="125" y="204" font-size="15.5" fill="#c9d6e8" text-anchor="middle">strict request shape,</text>
+    <text class="t" x="125" y="226" font-size="15.5" fill="#c9d6e8" text-anchor="middle">unknown fields</text>
+    <text class="t" x="125" y="248" font-size="15.5" fill="#c9d6e8" text-anchor="middle">rejected</text>
+  </g>
+  <g>
+    <rect x="238" y="136" width="170" height="150" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#3a506b" stroke-width="1.5"/>
+    <circle cx="260" cy="136" r="15" fill="#5bc0be"/><text class="t" x="260" y="142" font-size="16" font-weight="700" fill="#0b132b" text-anchor="middle">2</text>
+    <text class="t" x="323" y="172" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Balanced?</text>
+    <text class="t" x="323" y="204" font-size="15.5" fill="#c9d6e8" text-anchor="middle">sum of entries,</text>
+    <text class="t" x="323" y="226" font-size="15.5" fill="#c9d6e8" text-anchor="middle">computed in BigInt,</text>
+    <text class="t" x="323" y="248" font-size="15.5" fill="#c9d6e8" text-anchor="middle">must equal 0</text>
+  </g>
+  <g>
+    <rect x="436" y="136" width="170" height="150" rx="14" fill="#5bc0be" fill-opacity="0.14" stroke="#6fffe9" stroke-width="1.8"/>
+    <circle cx="458" cy="136" r="15" fill="#6fffe9"/><text class="t" x="458" y="142" font-size="16" font-weight="700" fill="#0b132b" text-anchor="middle">3</text>
+    <text class="t" x="521" y="172" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Lock</text>
+    <text class="m" x="521" y="204" font-size="14" fill="#6fffe9" text-anchor="middle">BEGIN IMMEDIATE</text>
+    <text class="t" x="521" y="226" font-size="15.5" fill="#c9d6e8" text-anchor="middle">one writer at a time,</text>
+    <text class="t" x="521" y="248" font-size="15.5" fill="#c9d6e8" text-anchor="middle">across processes</text>
+  </g>
+  <g>
+    <rect x="634" y="136" width="170" height="150" rx="14" fill="#5bc0be" fill-opacity="0.14" stroke="#6fffe9" stroke-width="1.8"/>
+    <circle cx="656" cy="136" r="15" fill="#6fffe9"/><text class="t" x="656" y="142" font-size="16" font-weight="700" fill="#0b132b" text-anchor="middle">4</text>
+    <text class="t" x="719" y="172" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Seen this key?</text>
+    <text class="t" x="719" y="204" font-size="15.5" fill="#c9d6e8" text-anchor="middle">same request: replay</text>
+    <text class="t" x="719" y="226" font-size="15.5" fill="#c9d6e8" text-anchor="middle">different request:</text>
+    <text class="t" x="719" y="248" font-size="15.5" fill="#c9d6e8" text-anchor="middle">refuse</text>
+  </g>
+  <g>
+    <rect x="832" y="136" width="170" height="150" rx="14" fill="#5bc0be" fill-opacity="0.14" stroke="#6fffe9" stroke-width="1.8"/>
+    <circle cx="854" cy="136" r="15" fill="#6fffe9"/><text class="t" x="854" y="142" font-size="16" font-weight="700" fill="#0b132b" text-anchor="middle">5</text>
+    <text class="t" x="917" y="172" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Check</text>
+    <text class="t" x="917" y="204" font-size="15.5" fill="#c9d6e8" text-anchor="middle">accounts exist,</text>
+    <text class="t" x="917" y="226" font-size="15.5" fill="#c9d6e8" text-anchor="middle">one currency, no</text>
+    <text class="t" x="917" y="248" font-size="15.5" fill="#c9d6e8" text-anchor="middle">overdraft or overflow</text>
+  </g>
+  <g>
+    <rect x="1030" y="136" width="130" height="150" rx="14" fill="url(#accent)" fill-opacity="0.22" stroke="#6fffe9" stroke-width="1.8"/>
+    <circle cx="1052" cy="136" r="15" fill="#6fffe9"/><text class="t" x="1052" y="142" font-size="16" font-weight="700" fill="#0b132b" text-anchor="middle">6</text>
+    <text class="t" x="1095" y="172" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Commit</text>
+    <text class="t" x="1095" y="204" font-size="15.5" fill="#c9d6e8" text-anchor="middle">transaction,</text>
+    <text class="t" x="1095" y="226" font-size="15.5" fill="#c9d6e8" text-anchor="middle">entries and</text>
+    <text class="t" x="1095" y="248" font-size="15.5" fill="#c9d6e8" text-anchor="middle">balances</text>
+  </g>
+
+  <!-- what each step answers with when it refuses -->
+  <g class="t" font-size="15" text-anchor="middle" fill="#ff8fa3">
+    <text x="125" y="312">400</text>
+    <text x="323" y="312">422 unbalanced</text>
+    <text x="521" y="312">503 if busy</text>
+    <text x="719" y="312">422 key reused</text>
+    <text x="917" y="312">422 insufficient_funds,</text>
+    <text x="917" y="332">unknown_account, ...</text>
+  </g>
+  <text class="t" x="1095" y="312" font-size="15" font-weight="700" fill="#6fffe9" text-anchor="middle">201 Created</text>
+
+  <!-- the transaction bracket -->
+  <path d="M436 352 V366 H1160 V352" fill="none" stroke="#6fffe9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="t" x="798" y="396" font-size="16.5" font-weight="600" fill="#ffffff" text-anchor="middle">Steps 3 to 6 are one SQLite transaction: any refusal rolls back and writes nothing.</text>
+  <path d="M40 352 V366 H400 V352" fill="none" stroke="#3a506b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="t" x="220" y="396" font-size="16.5" fill="#8fa3bf" text-anchor="middle">Pure checks, no database access.</text>
+</svg>
